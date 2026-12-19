@@ -1,12 +1,8 @@
-from typing import Annotated, NoReturn
+from typing import NoReturn
 
-from fastapi import Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from fastapi import HTTPException, status
 
-from database.session import get_db
-
-
-DbSession = Annotated[Session, Depends(get_db)]
+from api.dependencies import DbSession
 
 
 def not_found(resource: str) -> NoReturn:

@@ -18,8 +18,12 @@ class UserBase(SchemaBase):
     is_active: UserStatus = "active"
 
 
-class UserCreate(UserBase):
-    password_hash: str
+class UserCreate(SchemaBase):
+    first_name: str = Field(max_length=50)
+    middle_name: str | None = Field(default=None, max_length=50)
+    last_name: str = Field(max_length=50)
+    email: str = Field(max_length=100)
+    password: str = Field(min_length=8, max_length=128)
 
 
 class UserUpdate(SchemaBase):

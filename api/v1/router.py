@@ -1,5 +1,7 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from api.dependencies import get_current_user
+from api.routes.auth import router as auth_router
 from api.routes.crop_types import router as crop_types_router
 from api.routes.farms import router as farms_router
 from api.routes.field_crops import router as field_crops_router
@@ -10,6 +12,7 @@ from api.routes.users import router as users_router
 
 
 api_router = APIRouter(prefix="/api/v1")
+api_router.include_router(auth_router)
 
 for router in (
     users_router,
@@ -20,4 +23,4 @@ for router in (
     crop_types_router,
     field_crops_router,
 ):
-    api_router.include_router(router)
+    api_router.include_router(router, dependencies=[Depends(get_current_user)])
