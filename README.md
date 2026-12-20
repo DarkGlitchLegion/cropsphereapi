@@ -52,6 +52,128 @@ uvicorn main:app --reload
 
 Interactive API documentation is available at <http://127.0.0.1:8000/docs>. The database health check is `GET /health/database`.
 
+## System Flow
+
+```mermaid
+flowchart TD
+    A[Client] --> B[FastAPI API]
+    B --> C{Registration or login?}
+    C -->|Registration| D[Validate request and strong password]
+    D --> E[Hash password with Argon2id]
+    E --> F[(PostgreSQL)]
+    F --> G[Create user and assign farmer role]
+
+    C -->|Login| H[Validate email and password]
+    H --> I{Credentials valid and account active?}
+    I -->|No| J[Return 401 unauthorized]
+    I -->|Yes| K[Create signed JWT]
+    K --> L[Return bearer access token]
+
+    L --> M[Protected API request]
+    M --> N[Verify JWT and active user]
+    N --> O{Authorized for resource?}
+    O -->|No| P[Return 403 forbidden]
+    O -->|Yes| Q[Execute SQLAlchemy service]
+    Q --> F
+
+    F --> R{Farm or field boundary?}
+    R -->|Yes| S[Use PostGIS geometry with SRID 4326]
+    R -->|No| T[Return JSON response]
+    S --> T
+```
+
+## Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    USERS ||--o{ FARMS : owns
+    USERS ||--o{ USER_ROLES : has
+    ROLES ||--o{ USER_ROLES : assigns
+    FARMS ||--o{ FIELDS : contains
+    FIELDS ||--o{ FIELD_CROPS : has
+    CROP_TYPES ||--o{ FIELD_CROPS : defines
+
+    USERS {
+        uuid id PK
+        varchar first_name
+        varchar middle_name
+        varchar last_name
+        varchar email UK
+        text password_hash
+        enum is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    ROLES {
+        uuid id PK
+        varchar name UK
+        text description
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    USER_ROLES {
+        uuid id PK
+        uuid user_id FK
+        uuid role_id FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    FARMS {
+        uuid id PK
+        uuid owner_id FK
+        varchar farm_name UK
+        text description
+        varchar address
+        varchar municipality
+        varchar province
+        numeric total_area_ha
+        geometry boundary
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    FIELDS {
+        uuid id PK
+        uuid farm_id FK
+        varchar field_name UK
+        numeric area_ha
+        geometry boundary
+        numeric elevation_m
+        numeric slope_degree
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    CROP_TYPES {
+        uuid id PK
+        varchar crop_code UK
+        varchar common_name
+        varchar scientific_name
+        varchar crop_family
+        text description
+        enum is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    FIELD_CROPS {
+        uuid id PK
+        uuid field_id FK
+        uuid crop_type_id FK
+        timestamptz planting_date
+        timestamptz expected_harvest_date
+        timestamptz actual_harvest_date
+        integer estimated_harvest_count
+        varchar planting_method
+        enum status
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+
 ## Authentication
 
 Registration and login are public. New registrations receive the `farmer` role; they cannot set their own roles or farm owner ID. Other API routes require a bearer token. Access tokens expire after 30 minutes. Registration is limited to 5 requests per minute and login to 10 requests per minute.
