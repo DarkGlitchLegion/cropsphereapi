@@ -118,7 +118,7 @@ Farm creation assigns the authenticated user as owner; do not include `owner_id`
 
 ## Rate Limiting
 
-The default `RATE_LIMIT_STORAGE_URI=memory://` is suitable for local development only. For multiple workers or production, configure a shared Redis backend, for example `redis://localhost:6379/0`, and ensure the Redis service is protected and reachable only by the API.
+Rate limits use in-memory, per-process counters. This is suitable for local development or a single API process. With multiple workers or instances, each process tracks limits independently; enforce shared limits at an API gateway or reverse proxy if you scale out.
 
 ## Project Layout
 
