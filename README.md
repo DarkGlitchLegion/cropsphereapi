@@ -1,0 +1,130 @@
+# CropSphere API
+
+CropSphere is a FastAPI service for farm, field, crop, and user-role management. It uses PostgreSQL, SQLAlchemy, Alembic, and PostGIS. Farm and field boundaries are GeoJSON at the API boundary and SRID 4326 geometries in the database.
+
+## Requirements
+
+- Python 3.10 or newer
+- PostgreSQL
+- PostGIS installed for the PostgreSQL server
+
+## Local Setup
+
+Create and activate a virtual environment, then install the project dependencies:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Copy `.env.example` to `.env` and set the connection URLs and token secret. Generate a secret with:
+
+```bash
+openssl rand -hex 32
+```
+
+Use the generated value for `JWT_SECRET_KEY`. Keep `.env` private and never commit real passwords or secrets.
+
+## PostgreSQL and PostGIS
+
+Install PostGIS on the machine or container running PostgreSQL. Connect to the `cropsphere` database as a database administrator and enable the extension:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS postgis;
+```
+
+Use separate PostgreSQL roles for the API and migrations. Set `DATABASE_URL` to the least-privilege API role, and `MIGRATION_DATABASE_URL` to a schema-owner role used only to run Alembic. The migration role needs permission to create objects in the target schema. The API role needs schema usage plus select/insert/update/delete on the application tables and usage on the enum types.
+
+Run the migration from the project root:
+
+```bash
+alembic upgrade head
+```
+
+The initial migration creates the seven tables represented by the current models: `users`, `roles`, `user_roles`, `farms`, `fields`, `crop_types`, and `field_crops`. It enables PostGIS, adds foreign keys and spatial indexes, and seeds the `admin`, `researcher`, `farmer`, and `analyst` roles. It does not create `activity_logs`; that table has no model yet.
+
+## Start the API
+
+```bash
+uvicorn main:app --reload
+```
+
+Interactive API documentation is available at <http://127.0.0.1:8000/docs>. The database health check is `GET /health/database`.
+
+## Authentication
+
+Registration and login are public. New registrations receive the `farmer` role; they cannot set their own roles or farm owner ID. Other API routes require a bearer token. Access tokens expire after 30 minutes. Registration is limited to 5 requests per minute and login to 10 requests per minute.
+
+Register a user:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"first_name":"Ada","last_name":"Farmer","email":"ada@example.com","password":"replace-with-a-strong-password"}'
+```
+
+Log in and copy the returned `access_token`:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"ada@example.com","password":"replace-with-a-strong-password"}'
+```
+
+Use it to access the current-user endpoint or protected resource routes:
+
+```bash
+curl http://127.0.0.1:8000/api/v1/auth/me \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+To bootstrap the first administrator, register that account first, then run:
+
+```bash
+python -m services.bootstrap_admin ada@example.com
+```
+
+The bootstrap command refuses to run once an admin role has already been assigned. Afterward, user, role, and user-role administration is admin-only. Farm owners can access their own farm data; admins can access all farms. Crop types are readable by authenticated users and writable by admins.
+
+## API Routes
+
+All resource routes are under `/api/v1` and require `Authorization: Bearer <token>` unless stated otherwise.
+
+| Resource | Collection | Item operations |
+| --- | --- | --- |
+| Authentication | `POST /auth/register` (public), `POST /auth/login` (public) | `GET /auth/me` |
+| Users (admin) | `GET, POST /users/` | `GET, PATCH, DELETE /users/{user_id}` |
+| Roles (admin) | `GET, POST /roles/` | `GET, PATCH, DELETE /roles/{role_id}` |
+| User roles (admin) | `GET, POST /user-roles/` | `GET, PATCH, DELETE /user-roles/{user_role_id}` |
+| Farms | `GET, POST /farms/` | `GET, PATCH, DELETE /farms/{farm_id}` |
+| Fields | `GET, POST /fields/` | `GET, PATCH, DELETE /fields/{field_id}` |
+| Crop types | `GET, POST /crop-types/` | `GET, PATCH, DELETE /crop-types/{crop_type_id}` |
+| Field crops | `GET, POST /field-crops/` | `GET, PATCH, DELETE /field-crops/{field_crop_id}` |
+
+Collection routes accept `offset` and `limit` query parameters. The limit is capped at 100.
+
+Farm creation assigns the authenticated user as owner; do not include `owner_id` in the request body. Farm boundaries use GeoJSON `MultiPolygon`; field boundaries use GeoJSON `Polygon`. Coordinates are longitude/latitude in EPSG:4326, and polygon rings must be closed and valid. For example:
+
+```json
+{
+  "farm_name": "North Farm",
+  "boundary": {
+    "type": "MultiPolygon",
+    "coordinates": [[[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]]]
+  }
+}
+```
+
+## Rate Limiting
+
+The default `RATE_LIMIT_STORAGE_URI=memory://` is suitable for local development only. For multiple workers or production, configure a shared Redis backend, for example `redis://localhost:6379/0`, and ensure the Redis service is protected and reachable only by the API.
+
+## Project Layout
+
+- `api/`: versioned FastAPI routes and authentication dependencies
+- `database/`: SQLAlchemy base and engine/session configuration
+- `migrations/`: Alembic environment and schema revisions
+- `models/`: SQLAlchemy table definitions
+- `schemas/`: Pydantic request/response schemas
+- `services/`: CRUD, authentication, and first-admin bootstrap logic
