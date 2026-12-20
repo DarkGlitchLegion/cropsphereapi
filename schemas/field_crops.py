@@ -16,6 +16,7 @@ class FieldCropBase(SchemaBase):
     planting_date: datetime
     expected_harvest_date: datetime | None = None
     actual_harvest_date: datetime | None = None
+    estimated_harvest_count: int | None = Field(default=None, ge=0)
     planting_method: str | None = Field(default=None, max_length=50)
     status: FieldCropStatus = "planted"
 
@@ -30,6 +31,7 @@ class FieldCropUpdate(SchemaBase):
     planting_date: datetime | None = None
     expected_harvest_date: datetime | None = None
     actual_harvest_date: datetime | None = None
+    estimated_harvest_count: int | None = Field(default=None, ge=0)
     planting_method: str | None = Field(default=None, max_length=50)
     status: FieldCropStatus | None = None
 

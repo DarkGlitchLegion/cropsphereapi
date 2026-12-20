@@ -116,6 +116,8 @@ Farm creation assigns the authenticated user as owner; do not include `owner_id`
 }
 ```
 
+Field-crop records include an optional nonnegative `estimated_harvest_count` integer for harvest-count predictions, including estimates produced from Gaussian splats. Update it through the field-crop create or patch endpoints when a new estimate is available.
+
 ## Rate Limiting
 
 Rate limits use in-memory, per-process counters. This is suitable for local development or a single API process. With multiple workers or instances, each process tracks limits independently; enforce shared limits at an API gateway or reverse proxy if you scale out.
