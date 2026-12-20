@@ -19,12 +19,17 @@ class FarmBase(SchemaBase):
     boundary: MultiPolygonGeometry | None = None
 
 
-class FarmCreate(FarmBase):
-    pass
+class FarmCreate(SchemaBase):
+    farm_name: str = Field(max_length=100)
+    description: str | None = None
+    address: str | None = Field(default=None, max_length=200)
+    municipality: str | None = Field(default=None, max_length=100)
+    province: str | None = Field(default=None, max_length=100)
+    total_area_ha: Decimal | None = None
+    boundary: MultiPolygonGeometry | None = None
 
 
 class FarmUpdate(SchemaBase):
-    owner_id: UUID | None = None
     farm_name: str | None = Field(default=None, max_length=100)
     description: str | None = None
     address: str | None = Field(default=None, max_length=200)

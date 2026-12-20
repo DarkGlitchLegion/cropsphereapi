@@ -24,9 +24,11 @@ target_metadata = Base.metadata
 
 
 def get_database_url() -> URL:
-    database_url = os.getenv("DATABASE_URL")
+    database_url = os.getenv("MIGRATION_DATABASE_URL")
     if not database_url:
-        raise RuntimeError("DATABASE_URL must be set in the environment or .env file")
+        raise RuntimeError(
+            "MIGRATION_DATABASE_URL must be set to a schema-owner connection"
+        )
 
     url = make_url(database_url)
     if url.drivername in {"postgres", "postgresql"}:

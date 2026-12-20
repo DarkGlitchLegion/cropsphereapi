@@ -1,14 +1,14 @@
 from datetime import datetime, timezone
 import uuid
-from sqlalchemy import Column, String, DateTime, Text, Uuid, Enum as SqlEnum
+from sqlalchemy import Column, String, DateTime, ForeignKey, Text, Uuid, Enum as SqlEnum
 from database.base import Base
 
 class FieldCrops(Base):
     __tablename__ = "field_crops"
     
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    field_id = Column(Uuid(as_uuid=True), nullable=False)
-    crop_type_id = Column(Uuid(as_uuid=True), nullable=False)
+    field_id = Column(Uuid(as_uuid=True), ForeignKey("fields.id"), nullable=False)
+    crop_type_id = Column(Uuid(as_uuid=True), ForeignKey("crop_types.id"), nullable=False)
     planting_date = Column(DateTime(timezone=True), nullable=False)
     expected_harvest_date = Column(DateTime(timezone=True), nullable=True)
     actual_harvest_date = Column(DateTime(timezone=True), nullable=True)

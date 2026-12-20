@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from geoalchemy2.shape import from_shape
 from shapely.geometry import shape
@@ -13,6 +14,10 @@ from database.base import Base
 ModelT = TypeVar("ModelT", bound=Base)
 CreateSchemaT = TypeVar("CreateSchemaT", bound=BaseModel)
 UpdateSchemaT = TypeVar("UpdateSchemaT", bound=BaseModel)
+
+
+class ConflictError(Exception):
+    pass
 
 
 class CRUDService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
@@ -68,6 +73,17 @@ class CRUDService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             db.commit()
             if instance is not None:
                 db.refresh(instance)
+        except IntegrityError as error:
+            db.rollback()
+            sqlstate = getattr(error.orig, "sqlstate", None)
+            sqlite_error = getattr(error.orig, "sqlite_errorname", "")
+            if sqlstate in {"23503", "23505"} or sqlite_error.startswith(
+                "SQLITE_CONSTRAINT_"
+            ):
+                raise ConflictError(
+                    "The requested change conflicts with existing records."
+                ) from error
+            raise
         except Exception:
             db.rollback()
             raise

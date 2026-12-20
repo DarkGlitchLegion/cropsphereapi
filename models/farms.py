@@ -1,14 +1,14 @@
 from datetime import datetime, timezone
 import uuid
 from geoalchemy2 import Geometry
-from sqlalchemy import Column, String, DateTime, Text, Uuid, Numeric, Enum as SqlEnum
+from sqlalchemy import Column, String, DateTime, ForeignKey, Text, Uuid, Numeric, Enum as SqlEnum
 from database.base import Base
 
 class Farms(Base):
     __tablename__ = "farms"
     
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    owner_id = Column(Uuid(as_uuid=True), nullable=False)
+    owner_id = Column(Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False)
     farm_name = Column(String(100), unique=True, nullable=False)
     description = Column(Text, nullable=True)
     address = Column(String(200), nullable=True)

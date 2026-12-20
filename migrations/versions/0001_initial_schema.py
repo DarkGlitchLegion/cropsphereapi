@@ -4,6 +4,9 @@ Revision ID: 0001_initial_schema
 Revises:
 Create Date: 2026-12-20
 """
+from datetime import datetime, timezone
+from uuid import UUID
+
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
@@ -86,6 +89,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id"),
+        sa.ForeignKeyConstraint(["owner_id"], ["users.id"], name="fk_farms_owner_id_users"),
         sa.UniqueConstraint("farm_name"),
     )
     op.create_index(
@@ -111,6 +115,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id"),
+        sa.ForeignKeyConstraint(["farm_id"], ["farms.id"], name="fk_fields_farm_id_farms"),
         sa.UniqueConstraint("field_name"),
     )
     op.create_index(
@@ -141,7 +146,10 @@ def upgrade() -> None:
         sa.Column("role_id", sa.Uuid(as_uuid=True), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
+        sa.ForeignKeyConstraint(["user_id"], ["users.id"], name="fk_user_roles_user_id_users", ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["role_id"], ["roles.id"], name="fk_user_roles_role_id_roles", ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
+        sa.UniqueConstraint("user_id", "role_id", name="uq_user_roles_user_role"),
     )
     op.create_table(
         "field_crops",
@@ -155,7 +163,28 @@ def upgrade() -> None:
         sa.Column("status", field_crop_status, nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
+        sa.ForeignKeyConstraint(["field_id"], ["fields.id"], name="fk_field_crops_field_id_fields"),
+        sa.ForeignKeyConstraint(["crop_type_id"], ["crop_types.id"], name="fk_field_crops_crop_type_id_crop_types"),
         sa.PrimaryKeyConstraint("id"),
+    )
+
+    roles_table = sa.table(
+        "roles",
+        sa.column("id", sa.Uuid(as_uuid=True)),
+        sa.column("name", sa.String(length=50)),
+        sa.column("description", sa.Text()),
+        sa.column("created_at", sa.DateTime(timezone=True)),
+        sa.column("updated_at", sa.DateTime(timezone=True)),
+    )
+    now = datetime.now(timezone.utc)
+    op.bulk_insert(
+        roles_table,
+        [
+            {"id": UUID("00000000-0000-4000-8000-000000000001"), "name": "admin", "description": "System administrator", "created_at": now, "updated_at": now},
+            {"id": UUID("00000000-0000-4000-8000-000000000002"), "name": "researcher", "description": "Research user", "created_at": now, "updated_at": now},
+            {"id": UUID("00000000-0000-4000-8000-000000000003"), "name": "farmer", "description": "Farm owner", "created_at": now, "updated_at": now},
+            {"id": UUID("00000000-0000-4000-8000-000000000004"), "name": "analyst", "description": "Read-only analyst", "created_at": now, "updated_at": now},
+        ],
     )
 
 

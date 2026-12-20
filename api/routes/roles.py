@@ -1,13 +1,18 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
+from api.dependencies import require_roles
 from api.routes.common import DbSession, not_found
 from schemas.roles import RoleCreate, RoleRead, RoleUpdate
 from services import role_service
 
 
-router = APIRouter(prefix="/roles", tags=["roles"])
+router = APIRouter(
+    prefix="/roles",
+    tags=["roles"],
+    dependencies=[Depends(require_roles("admin"))],
+)
 
 
 @router.post("/", response_model=RoleRead, status_code=status.HTTP_201_CREATED)
